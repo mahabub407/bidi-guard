@@ -106,6 +106,41 @@ describe('scanSource', () => {
     assert.equal(scanSource(clean, 'templates/clean.twig', { allowText: [] }).length, 0);
   });
 
+  it('supports Handlebars templates and ignores comments and expressions', () => {
+    assert.deepEqual(sourceKind('views/home.hbs'), { script: false, markup: true, ext: 'hbs' });
+    assert.deepEqual(sourceKind('views/partials/Card.HBS'), { script: false, markup: true, ext: 'hbs' });
+
+    const hbs = [
+      '{{!-- تعليق تجريبي {{t "x"}} --}}',
+      '{{! short comment with مرحبا }}',
+      '<h1>{{t "messages.title"}}</h1>',
+      '{{#if user}}',
+      '  <button>اطلب الآن</button>',
+      '{{/if}}',
+      '<p>Order summary</p>',
+      '<input placeholder="{{t \'form.email\'}}" />',
+      '<div>{{{body}}}</div>',
+      '<script>const label = "مرحبا من السكربت"; const box = "<p>Not markup</p>";</script>'
+    ].join('\n');
+    const hits = scanSource(hbs, 'views/home.hbs', { allowText: [] });
+    assert.deepEqual(
+      hits.map((h) => [h.ruleId, h.line, h.column]),
+      [
+        ['source/hardcoded-arabic', 5, 11],
+        ['source/hardcoded-text', 7, 4]
+      ]
+    );
+
+    const clean = [
+      '{{!-- تعليق بالعربية --}}',
+      '{{#each items as |item|}}<li>{{t item.label}}</li>{{/each}}',
+      '<h1>{{t "hero.title"}}</h1>',
+      '{{#if user}}<p>{{t "hero.subtitle" name=user.name}}</p>{{else}}{{> login-form}}{{/if}}',
+      '{{{t "hero.html"}}}'
+    ].join('\n');
+    assert.equal(scanSource(clean, 'views/clean.hbs', { allowText: [] }).length, 0);
+  });
+
   it('supports Astro components, skips frontmatter, and reports exact line numbers', () => {
     const astro = [
       '---',
