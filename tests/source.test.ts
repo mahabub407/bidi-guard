@@ -141,6 +141,40 @@ describe('scanSource', () => {
     assert.equal(scanSource(clean, 'views/clean.hbs', { allowText: [] }).length, 0);
   });
 
+  it('supports Nunjucks templates and ignores comments, expressions, and tags', () => {
+    assert.deepEqual(sourceKind('src/_includes/layout.njk'), { script: false, markup: true, ext: 'njk' });
+    assert.deepEqual(sourceKind('src/index.html.NJK'), { script: false, markup: true, ext: 'njk' });
+
+    const njk = [
+      '{# تعليق تجريبي {{ "x" | t }} #}',
+      '<h1>{{ "messages.title" | t }}</h1>',
+      '{%- if user -%}',
+      '  <button>اطلب الآن</button>',
+      '{%- endif %}',
+      '<p>Order summary</p>',
+      '<input placeholder="{{ \'form.email\' | t }}" />',
+      '{% set note = "مرحبا" %}<span>{{ note }}</span>',
+      '<script>const label = "مرحبا من السكربت"; const box = "<p>Not markup</p>";</script>'
+    ].join('\n');
+    const hits = scanSource(njk, 'src/_includes/layout.njk', { allowText: [] });
+    assert.deepEqual(
+      hits.map((h) => [h.ruleId, h.line, h.column]),
+      [
+        ['source/hardcoded-arabic', 4, 11],
+        ['source/hardcoded-text', 6, 4]
+      ]
+    );
+
+    const clean = [
+      '{# تعليق بالعربية #}',
+      '{% for item in items %}<li>{{ item.label | t }}</li>{% endfor %}',
+      '<h1>{{ \'hero.title\' | t }}</h1>',
+      '{% if user %}<p>{{ "hero.subtitle" | t({ name: user.name }) }}</p>{% else %}{% include "login.njk" %}{% endif %}',
+      '{%- macro icon(name) -%}<i>{{ name }}</i>{%- endmacro %}'
+    ].join('\n');
+    assert.equal(scanSource(clean, 'src/clean.njk', { allowText: [] }).length, 0);
+  });
+
   it('supports Astro components, skips frontmatter, and reports exact line numbers', () => {
     const astro = [
       '---',
