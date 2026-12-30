@@ -23,9 +23,10 @@ const SCRIPT_STYLE_MARKUP_EXT = new Set([
   'hbs',
   'njk',
   'liquid',
-  'mustache'
+  'mustache',
+  'jinja'
 ]);
-const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk', 'liquid', 'mustache']);
+const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk', 'liquid', 'mustache', 'jinja']);
 const TEMPLATE_SUFFIXES: ReadonlyArray<readonly [string, string]> = [
   ['.blade.php', 'blade'],
   ['.twig', 'twig'],
@@ -34,7 +35,10 @@ const TEMPLATE_SUFFIXES: ReadonlyArray<readonly [string, string]> = [
   ['.hbs', 'hbs'],
   ['.njk', 'njk'],
   ['.liquid', 'liquid'],
-  ['.mustache', 'mustache']
+  ['.mustache', 'mustache'],
+  ['.jinja', 'jinja'],
+  ['.jinja2', 'jinja'],
+  ['.j2', 'jinja']
 ];
 
 export function sourceKind(relPath: string): { script: boolean; markup: boolean; ext: string } | undefined {
@@ -221,8 +225,8 @@ function blankLiquidTags(text: string): string {
 /** Replaces comments with spaces (newlines preserved) so line/column numbers stay valid. */
 export function stripComments(text: string, ext: string): string {
   let out = text.replace(/<!--[\s\S]*?-->/g, blank).replace(/\{\{--[\s\S]*?--\}\}/g, blank);
-  if (ext === 'twig' || ext === 'njk') {
-    // Twig and Nunjucks share these delimiters ({# #}, {{ }}, {% %}, also with - for whitespace control).
+  if (ext === 'twig' || ext === 'njk' || ext === 'jinja') {
+    // Twig, Nunjucks and Jinja2 share these delimiters ({# #}, {{ }}, {% %}, also with - for whitespace control).
     // Comments, expressions and block tags are template logic, not UI copy. Blank them
     // (keeping newlines) so text around a block tag is still scanned and lines stay valid.
     out = out

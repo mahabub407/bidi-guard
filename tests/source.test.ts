@@ -175,6 +175,44 @@ describe('scanSource', () => {
     assert.equal(scanSource(clean, 'src/clean.njk', { allowText: [] }).length, 0);
   });
 
+  it('supports Jinja2 templates and ignores comments, expressions, and statements', () => {
+    for (const file of ['templates/base.jinja', 'templates/base.html.jinja2', 'templates/base.html.J2']) {
+      assert.deepEqual(sourceKind(file), { script: false, markup: true, ext: 'jinja' }, file);
+    }
+
+    const jinja = [
+      '{# تعليق تجريبي {{ _("x") }} #}',
+      '<h1>{{ _("messages.title") }}</h1>',
+      '{%- if user -%}',
+      '  <button>اطلب الآن</button>',
+      '{%- endif %}',
+      '<p>Order summary</p>',
+      '<input placeholder="{{- gettext(\'form.email\') -}}" />',
+      '{% set note = "مرحبا" %}<span>{{ note }}</span>',
+      '<script>const label = "مرحبا من السكربت"; const box = "<p>Not markup</p>";</script>'
+    ].join('\n');
+    for (const file of ['templates/base.jinja', 'templates/base.jinja2', 'templates/base.html.j2']) {
+      assert.deepEqual(
+        scanSource(jinja, file, { allowText: [] }).map((h) => [h.ruleId, h.line, h.column]),
+        [
+          ['source/hardcoded-arabic', 4, 11],
+          ['source/hardcoded-text', 6, 4]
+        ],
+        file
+      );
+    }
+
+    const clean = [
+      '{# تعليق بالعربية #}',
+      '{% extends "base.html.j2" %}{% block content %}',
+      '{% for item in items %}<li>{{ item.label | t }}</li>{% endfor %}',
+      '<h1>{{ _("hero.title") }}</h1>',
+      '{% if user %}<p>{{ _("Hello %(name)s") % {"name": user.name} }}</p>{% else %}{% include "login.j2" %}{% endif %}',
+      '{%- macro icon(name) -%}<i>{{ name }}</i>{%- endmacro %}{% endblock %}'
+    ].join('\n');
+    assert.equal(scanSource(clean, 'templates/clean.j2', { allowText: [] }).length, 0);
+  });
+
   it('supports EJS templates and ignores comments, tags, and script/style blocks', () => {
     assert.deepEqual(sourceKind('views/home.ejs'), { script: false, markup: true, ext: 'ejs' });
     assert.deepEqual(sourceKind('views/partials/Card.EJS'), { script: false, markup: true, ext: 'ejs' });
